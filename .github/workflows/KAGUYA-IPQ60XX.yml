@@ -1,0 +1,163 @@
+name: Kaguya IPQ60xx trial
+on:
+  push:
+    branches: [kaguya-ipq60xx]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  core:
+    if: github.ref == 'refs/heads/kaguya-ipq60xx'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          repository: LostAttractor/kaguya
+          ref: 8e38afc99666c81bace86a987163ac68c944f833
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.x'
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '26'
+      - run: make -C web DIST="$PWD/internal/webui/assets"
+      - uses: ./.github/actions/setup-llvm
+      - run: sudo apt-get install -y binutils qemu-user
+      - name: Cross-compile ARM64 release binary
+        env:
+          GOOS: linux
+          GOARCH: arm64
+          GOWORK: 'off'
+          GOFLAGS: -trimpath -modcacherw
+          VERSION: trial-8e38afc
+        run: |
+          cc=$(scripts/setup-musl.sh "$RUNNER_TEMP/kaguya-musl")
+          mkdir -p build
+          test -s internal/webui/assets/index.html
+          CC="$cc" STATIC=y make -o web-assets TARGET=bpfel OUTPUT=build/kaguya
+          scripts/check-static.sh build/kaguya
+          qemu-aarch64 build/kaguya --help >/dev/null
+          cp example.kaguya build/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kaguya-arm64
+          path: |
+            build/kaguya
+            build/example.kaguya
+          if-no-files-found: error
+          overwrite: true
+  firmware:
+    needs: core
+    name: Firmware ${{ matrix.device }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: link_nn6000-v1
+            config: IPQ60XX-LINK-NN6000V1-NSS-USB-NOWIFI
+          - device: zn_m2
+            config: IPQ60XX-ZNM2-NSS-NOWIFI
+    env:
+      DEVICE: ${{ matrix.device }}
+      WRT_CONFIG: ${{ matrix.config }}
+      WRT_TARGET: qualcommax
+      WRT_THEME: vantage
+      WRT_NAME: OWRT
+      WRT_IP: 192.168.10.1
+      WRT_SSID: OWRT
+      WRT_WORD: '12345678'
+      WRT_PACKAGE: ''
+      SOURCE_REV: f9b0ce7650fdcc7f4793256a3ae43c1132e2bc49
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: kaguya-arm64
+          path: core
+      - name: Prepare environment
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dos2unix libfuse-dev
+          curl -fsSL https://build-scripts.immortalwrt.org/init_build_environment.sh -o "$RUNNER_TEMP/init-wrt.sh"
+          sudo bash "$RUNNER_TEMP/init-wrt.sh"
+          sudo install -d -o "$USER" /mnt/build_wrt
+          ln -s /mnt/build_wrt wrt
+          mkdir diagnostics
+          find Scripts -name '*.sh' -exec dos2unix {} + -exec chmod +x {} +
+      - name: Configure device and stage Kaguya
+        working-directory: wrt
+        run: |
+          git init
+          git fetch --depth=1 https://github.com/VIKINGYFY/immortalwrt.git "$SOURCE_REV"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$SOURCE_REV"
+          sed -i -E '/^[[:space:]]*src-[^[:space:]]+[[:space:]]+video[[:space:]]/d' feeds.conf.default
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+          find package/feeds -type l -name luci-app-fwknopd -delete
+          (
+            cd package
+            sed -E '/^UPDATE_PACKAGE "nikki" /d; /^UPDATE_VERSION "sing-box"([[:space:]]|$)/d' "$GITHUB_WORKSPACE/Scripts/Packages.sh" > "$RUNNER_TEMP/packages.sh"
+            bash "$RUNNER_TEMP/packages.sh"
+            # Apply shared package fixes without invoking the Honk-specific device hook.
+            WRT_CONFIG=kaguya "$GITHUB_WORKSPACE/Scripts/Handles.sh"
+          )
+          install -Dm755 "$GITHUB_WORKSPACE/core/kaguya" files/usr/bin/kaguya
+          install -Dm600 "$GITHUB_WORKSPACE/core/example.kaguya" files/etc/kaguya/example.kaguya
+          install -Dm755 "$GITHUB_WORKSPACE/Scripts/kaguya.init" files/etc/init.d/kaguya
+          conf="$GITHUB_WORKSPACE/Config"
+          cat "$conf/$WRT_CONFIG.txt" "$conf/GENERAL.txt" > .config
+          "$GITHUB_WORKSPACE/Scripts/Settings.sh"
+          sed -i -E '/^(# )?CONFIG_(TARGET_(MULTI_PROFILE|ALL_PROFILES|PER_DEVICE_ROOTFS|PROFILE|(DEVICE_)?qualcommax_ipq60xx_DEVICE_[^= ]+)|PACKAGE_(mosdns|luci-app-mosdns|honk|luci-app-honk)|KERNEL_(KPROBES|PERF_EVENTS|KPROBE_EVENTS|BPF_EVENTS|KALLSYMS|FTRACE))(=| is not set)/d' .config
+          cat "$conf/KAGUYA-IPQ60XX.txt" >> .config
+          printf '\nCONFIG_TARGET_qualcommax_ipq60xx_DEVICE_%s=y\n' "$DEVICE" >> .config
+          make defconfig 2>&1 | tee "$GITHUB_WORKSPACE/diagnostics/defconfig.log"
+          if grep -qi 'recursive dependency detected' "$GITHUB_WORKSPACE/diagnostics/defconfig.log"; then exit 1; fi
+          cp .config "$GITHUB_WORKSPACE/diagnostics/openwrt-config.txt"
+          grep -Fx "CONFIG_TARGET_PROFILE=\"DEVICE_$DEVICE\"" .config
+          grep -Fx 'CONFIG_KERNEL_DEBUG_FS=y' .config
+          grep -Fx 'CONFIG_KERNEL_DEBUG_INFO_BTF=y' .config
+      - name: Compile and verify image
+        working-directory: wrt
+        run: |
+          make download -j"$(nproc)"
+          if ! make -j"$(nproc)" 2>&1 | tee "$GITHUB_WORKSPACE/diagnostics/build.log"; then
+            make -j1 V=s 2>&1 | tee "$GITHUB_WORKSPACE/diagnostics/retry.log"
+          fi
+          shopt -s nullglob
+          target=bin/targets/qualcommax/ipq60xx
+          images=("$target"/*"$DEVICE"*sysupgrade*)
+          manifests=("$target"/*"$DEVICE"*.manifest)
+          ((${#images[@]} > 0 && ${#manifests[@]} > 0))
+          for m in "${manifests[@]}"; do
+            grep -E '^dnsmasq-full - ' "$m"
+            if grep -E '^(honk|luci-app-honk|daed|daed-router|luci-app-daed-router|mosdns|luci-app-mosdns) - ' "$m"; then exit 1; fi
+            if [[ "$DEVICE" == zn_m2 ]] && grep -E '^(docker|dockerd|luci-app-dockerman) - ' "$m"; then exit 1; fi
+          done
+          root_bins=(build_dir/target-*/root-*/usr/bin/kaguya)
+          ((${#root_bins[@]} > 0))
+          cmp "$GITHUB_WORKSPACE/core/kaguya" "${root_bins[0]}"
+          mkdir "$GITHUB_WORKSPACE/firmware"
+          cp "${images[@]}" "${manifests[@]}" "$GITHUB_WORKSPACE/firmware/"
+          cd "$GITHUB_WORKSPACE/firmware"
+          sha256sum -- * > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: diagnostics-kaguya-${{ matrix.device }}-${{ github.run_attempt }}
+          path: diagnostics/
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-kaguya-${{ matrix.device }}-${{ github.run_attempt }}
+          path: firmware/
+          if-no-files-found: error
