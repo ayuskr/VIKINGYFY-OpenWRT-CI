@@ -1,4 +1,4 @@
-name: Kaguya IPQ60xx trial
+name: Kaguya ZN M2 trial
 on:
   push:
     branches: [kaguya-ipq60xx]
@@ -51,19 +51,11 @@ jobs:
           overwrite: true
   firmware:
     needs: core
-    name: Firmware ${{ matrix.device }}
+    name: Firmware ZN M2
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - device: link_nn6000-v1
-            config: IPQ60XX-LINK-NN6000V1-NSS-USB-NOWIFI
-          - device: zn_m2
-            config: IPQ60XX-ZNM2-NSS-NOWIFI
     env:
-      DEVICE: ${{ matrix.device }}
-      WRT_CONFIG: ${{ matrix.config }}
+      DEVICE: zn_m2
+      WRT_CONFIG: IPQ60XX-ZNM2-NSS-NOWIFI
       WRT_TARGET: qualcommax
       WRT_THEME: vantage
       WRT_NAME: OWRT
@@ -141,7 +133,7 @@ jobs:
           for m in "${manifests[@]}"; do
             grep -E '^dnsmasq-full - ' "$m"
             if grep -E '^(honk|luci-app-honk|daed|daed-router|luci-app-daed-router|mosdns|luci-app-mosdns) - ' "$m"; then exit 1; fi
-            if [[ "$DEVICE" == zn_m2 ]] && grep -E '^(docker|dockerd|luci-app-dockerman) - ' "$m"; then exit 1; fi
+            if grep -E '^(docker|dockerd|luci-app-dockerman) - ' "$m"; then exit 1; fi
           done
           root_bins=(build_dir/target-*/root-*/usr/bin/kaguya)
           ((${#root_bins[@]} > 0))
@@ -153,11 +145,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: diagnostics-kaguya-${{ matrix.device }}-${{ github.run_attempt }}
+          name: diagnostics-kaguya-zn_m2-${{ github.run_attempt }}
           path: diagnostics/
           retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
-          name: firmware-kaguya-${{ matrix.device }}-${{ github.run_attempt }}
+          name: firmware-kaguya-zn_m2-${{ github.run_attempt }}
           path: firmware/
           if-no-files-found: error
