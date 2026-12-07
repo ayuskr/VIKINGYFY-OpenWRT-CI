@@ -1,50 +1,33 @@
 'use strict';
 'require view';
 'require rpc';
-
-var statusCall = rpc.declare({ object: 'kaguya_status', method: 'status' });
-
-async function checkPanel(address) {
-    if (!address) return null;
+var getStatus = rpc.declare({ object: 'kaguya_status', method: 'status' });
+function address(raw) {
+    try { var u = new URL(raw); return u.protocol === 'https:' && !u.username && !u.password && !u.search && !u.hash && u.pathname === '/' ? u.href : null; } catch (_) { return null; }
+}
+async function reachable(url) {
+    if (!url) return false;
     var controller = new AbortController();
     var timeout = setTimeout(function() { controller.abort(); }, 3000);
     try {
-        var url = new URL(address);
-        if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || url.pathname !== '/') return null;
-        var options = { credentials: 'omit', redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer', signal: controller.signal };
-        var responses = await Promise.all([fetch(url.href, options), fetch(new URL('kaguya-web.json', url).href, options)]);
-        if (!responses[0].ok || !responses[1].ok || !/text\/html/i.test(responses[0].headers.get('content-type') || '')) return null;
-        var marker = await responses[1].json();
-        return marker && marker.api_origin === '' ? url.href : null;
-    } catch (e) {
-        return null;
-    } finally {
-        clearTimeout(timeout);
-    }
+        var opts = {credentials:'omit', redirect:'error', cache:'no-store', referrerPolicy:'no-referrer', signal:controller.signal};
+        var res = await Promise.all([fetch(url, opts), fetch(new URL('kaguya-web.json', url), opts)]);
+        return res[0].ok && /text\/html/i.test(res[0].headers.get('content-type') || '') && res[1].ok && (await res[1].json()).api_origin === '';
+    } catch (_) { return false; } finally { clearTimeout(timeout); }
 }
-
 return view.extend({
     load: async function() {
-        var status = await L.resolveDefault(statusCall(), {});
-        var link = status.service_state === 'running' ? await checkPanel(status.panel_url) : null;
-        return { status: status, link: link };
+        var s = await L.resolveDefault(getStatus(), {});
+        var url = address(s.panel_url);
+        return {s:s, url:url, ok:s.service_state === 'running' && await reachable(url)};
     },
-    render: function(data) {
-        var s = data.status;
-        var config = typeof s.config_exists === 'boolean' ? (s.config_exists ? '存在' : '不存在') : '未知';
-        var service = { running: '运行中', stopped: '未运行' }[s.service_state] || '未知';
-        var panel = '待服务启动后检查';
-        if (!s.panel_url) panel = '未指定面板地址（/etc/kaguya/panel-url）';
-        else if (data.link) panel = E('a', { 'class': 'btn cbi-button', href: data.link, target: '_blank', rel: 'noopener noreferrer' }, '打开面板');
-        else if (s.service_state === 'running') panel = '浏览器无法确认面板可访问';
-        function row(title, value) {
-            return E('tr', { 'class': 'tr' }, [E('td', { 'class': 'td' }, title), E('td', { 'class': 'td' }, value)]);
-        }
-        return E('div', {}, [E('h2', {}, 'Kaguya'), E('table', { 'class': 'table' }, [
-            row('正式配置 /etc/kaguya/config.kaguya', config), row('服务状态（procd）', service), row('Pancake 面板', panel)
-        ])]);
-    },
-    handleSaveApply: null,
-    handleSave: null,
-    handleReset: null
+    render: function(d) {
+        function row(k,v) { return E('tr',{ 'class':'tr' },[E('td',{ 'class':'td' },k),E('td',{ 'class':'td' },v)]); }
+        var s=d.s, panel=!d.url ? '未指定面板地址' : s.service_state !== 'running' ? '等待服务启动' : '浏览器未能验证面板。可在局域网内复制下方 HTTPS 地址直接打开。';
+        if (d.ok) panel=E('a',{href:d.url,target:'_blank',rel:'noopener noreferrer','class':'btn cbi-button'},'打开面板');
+        var rows=[row('正式配置',s.config_exists === true ? '存在' : s.config_exists === false ? '不存在' : '未知'),row('服务状态',({running:'运行中',stopped:'未运行'})[s.service_state] || '未知'),row('Pancake 面板',panel)];
+        if(d.url) rows.push(row('面板地址',E('code',{},d.url)));
+        if(s.config_exists === false) rows.push(row('首次设置',E('code',{},'sh /usr/bin/kaguya-setup')));
+        return E('div',{},[E('h2',{},'Kaguya'),E('table',{'class':'table'},rows)]);
+    },handleSaveApply:null,handleSave:null,handleReset:null
 });

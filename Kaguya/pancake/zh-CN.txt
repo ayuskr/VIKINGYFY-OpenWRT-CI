@@ -1,0 +1,125 @@
+Network Panel|网络面板
+Overview|概览
+Observe|流量观察
+Explain|路由诊断
+Observe · Topology|流量观察 · 拓扑
+Observe · Flows|流量观察 · 连接
+Observe · Traffic & Map|流量观察 · 流量地图
+Observe · L7 Inspect|流量观察 · 应用层检查
+Administrator|管理员
+Guest|访客
+User|用户
+Log in|登录
+Log out|退出登录
+API key|API 密钥
+Search|搜索
+Search...|搜索…
+Search…|搜索…
+Refresh|刷新
+Refresh (r)|刷新 (r)
+This device|本机
+All devices|所有设备
+All devices (failed)|所有设备（读取失败）
+Traffic scope|流量范围
+History|历史时段
+Device Settings|设备设置
+Device settings|设备设置
+Outbound Nodes|出站节点
+No outbound groups|暂无出站节点组
+No outbound groups.|暂无出站节点组。
+No routing options|暂无路由选项
+No routing options.|暂无路由选项。
+Routing Rules|路由规则
+HTTPS Modules|HTTPS 模块
+HTTPS modules are not enabled on this router.|此路由器未启用 HTTPS 模块。
+Status|状态
+Active connections|活跃连接
+Total connections|连接总数
+Upload rate|上传速率
+Download rate|下载速率
+Uploaded|已上传
+Downloaded|已下载
+Cumulative|累计
+Connection statistics|连接统计
+Transfer rate|传输速率
+Latest|最新
+Live Insights|实时概况
+Customize|自定义
+Traffic Map|流量地图
+Open Map|打开地图
+Live Traffic|实时流量
+Pause|暂停
+Resume|继续
+Open Live|查看实时流量
+Live|实时
+No recent flows recorded yet.|尚无近期连接记录。
+Router location unknown|路由器位置未知
+Proxy hop|代理跳点
+Peer|对端
+Direct|直连
+Devices|设备
+Domains|域名
+Countries|国家和地区
+Nodes|节点
+Top Traffic|流量排行
+Open Observe|查看流量
+Topology|拓扑
+Traffic & Map|流量与地图
+Flows|连接
+Traffic|流量
+L7 Inspect|应用层检查
+Explain a request|诊断请求
+Read-only|只读
+No test traffic is sent and no settings are changed.|不会发送测试流量，也不会更改设置。
+Outbounds|出站
+Plugins|插件
+Details|详情
+Uptime|运行时间
+Tables|数据表
+Observed since|开始观测时间
+No traffic observed|尚未观测到流量
+Direct fallback connections|直连回退连接数
+Node switches (24h)|节点切换（24 小时）
+Direct (kernel)|内核直连
+No outbounds available.|没有可用出站。
+No attributed upstream connections yet.|尚无可归属的上游连接。
+No plugins configured.|尚未配置插件。
+No nodes in this group.|此组没有节点。
+No tables available.|没有可用数据表。
+All devices includes observed kernel-direct traffic.|所有设备统计包含观测到的内核直连流量。
+This device counts userspace upstream traffic only.|本机仅统计用户态上游流量。
+Login required|需要登录
+Enter your API key above to view outbound groups and switch nodes.|输入 API 密钥即可查看出站组并切换节点。
+Checking access…|正在检查权限…
+Identifying…|正在识别…
+Open this page over HTTPS to log in. HTTP only supports anonymous setup.|请使用 HTTPS 打开本页登录。HTTP 仅用于匿名初始设置。
+Loading view…|正在加载页面…
+Could not load this view.|无法加载页面。
+Reload page|重新加载
+Certificate & browser verification|证书与浏览器验证
+Kaguya Local CA|Kaguya 本地 CA
+Download|下载
+SHA-256 fingerprint|SHA-256 指纹
+Certificate installation|安装证书
+Browser verification|浏览器验证
+Test certificate|验证证书
+CA trust|CA 信任状态
+HTTPS interception|HTTPS 拦截
+Not tested|尚未测试
+Results apply to this browser only.|结果仅适用于当前浏览器。
+Return to HTTP setup to install and trust the CA|返回 HTTP 设置页安装并信任 CA
+Verify this fingerprint on your router, then install and trust the local CA for API HTTPS and enabled HTTPS modules.|请先在路由器上核对指纹，再安装并信任本地 CA，以使用 HTTPS API 和已启用的 HTTPS 模块。
+Loading traffic…|正在加载流量…
+Login required to view all devices.|请登录以查看所有设备。
+Traffic history window|流量历史时段
+Sets the transfer history.|设置流量历史时段。
+Sets the transfer history, traffic map and rankings.|设置流量历史、地图与排行时段。
+Filter|筛选
+Clear|清除
+Apply|应用
+Cancel|取消
+Close|关闭
+Copy|复制
+Save|保存
+Reset|重置
+Open|打开

@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+idfile=events/sched/sched_process_exit/id
+for base in /sys/kernel/tracing /sys/kernel/debug/tracing; do
+    [ ! -r "$base/$idfile" ] || exit 0
+done
+base=/sys/kernel/tracing
+if ! awk -v p="$base" '$2==p {found=1} END {exit !found}' /proc/mounts; then
+    mount -t tracefs -o nosuid,nodev,noexec tracefs "$base"
+fi
+[ -r "$base/$idfile" ] || { echo 'tracefs 无可读的 sched_process_exit 跟踪点' >&2; exit 1; }
