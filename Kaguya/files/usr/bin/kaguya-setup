@@ -1,0 +1,52 @@
+#!/bin/sh
+# Run with: sh /usr/bin/kaguya-setup
+set -eu
+[ "$(id -u)" = 0 ] || { echo '请通过 root SSH 运行'; exit 1; }
+dir=/etc/kaguya
+config=$dir/config.kaguya
+[ ! -e "$config" ] && [ ! -L "$config" ] || { echo "已有 $config，请使用 kaguya validate -c $config 检查现有配置"; exit 1; }
+/usr/bin/kaguya check-kernel
+lan=$(ubus call network.interface.lan status)
+ip=$(printf '%s\n' "$lan" | jsonfilter -e '@["ipv4-address"][0].address')
+bridge=$(printf '%s\n' "$lan" | jsonfilter -e '@.l3_device')
+case "$ip" in ''|*[!0-9.]*) echo '无法识别 LAN IPv4'; exit 1;; esac
+case "$bridge" in ''|*[!a-zA-Z0-9_.-]*) echo '无法识别 LAN 接口'; exit 1;; esac
+port=9080
+umask 077
+mkdir -p "$dir"
+tmp=$(mktemp -d "$dir/.setup.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+key() { od -An -N32 -tx1 /dev/urandom | tr -d ' \n'; }
+admin=$(key); user=$(key)
+[ "${#admin}" = 64 ] && [ "${#user}" = 64 ] || exit 1
+cat > "$tmp/config" <<EOF
+global {
+  wan_interface: auto
+  lan_interface: '$bridge'
+  auto_config_kernel_parameter: true
+  log_level: info
+}
+api {
+  listen: '$ip:$port'
+  web: true
+  user_key: '$user'
+  admin_key: '$admin'
+  allow_lan_anonymous: false
+}
+routing {
+  fallback: direct
+}
+EOF
+/usr/bin/kaguya validate -c "$tmp/config"
+printf 'https://%s:%s/\n' "$ip" "$port" > "$tmp/url"
+ln "$tmp/config" "$config" || exit 1
+mv "$tmp/url" "$dir/panel-url"
+printf '配置已保存。面板地址：https://%s:%s/\n管理员密钥仅保存在 %s 的 admin_key 字段。\n' "$ip" "$port" "$config"
+printf '现在挂载 Kaguya 并启动直连模式？输入 START 确认： '
+answer=''; read -r answer || :
+if [ "$answer" = START ]; then
+    /etc/init.d/kaguya start
+    echo '已请求启动。请用 kaguya status 或 logread -e kaguya 核实。'
+else
+    echo '稍后可通过 /etc/init.d/kaguya start 启动。'
+fi
