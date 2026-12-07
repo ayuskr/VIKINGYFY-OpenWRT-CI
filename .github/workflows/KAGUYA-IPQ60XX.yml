@@ -106,6 +106,11 @@ jobs:
           install -Dm755 "$GITHUB_WORKSPACE/core/kaguya" files/usr/bin/kaguya
           install -Dm600 "$GITHUB_WORKSPACE/core/example.kaguya" files/etc/kaguya/example.kaguya
           install -Dm755 "$GITHUB_WORKSPACE/Scripts/kaguya.init" files/etc/init.d/kaguya
+          cp -a "$GITHUB_WORKSPACE/Kaguya/files/." files/
+          chmod 0755 files/usr/libexec/rpcd/kaguya_status
+          sh -n files/usr/libexec/rpcd/kaguya_status
+          jq -e '.["admin/services/kaguya"].action.path == "kaguya/overview"' files/usr/share/luci/menu.d/luci-app-kaguya.json
+          jq -e '.["luci-app-kaguya-status"].read.ubus.kaguya_status == ["status"]' files/usr/share/rpcd/acl.d/luci-app-kaguya-status.json
           conf="$GITHUB_WORKSPACE/Config"
           cat "$conf/$WRT_CONFIG.txt" "$conf/GENERAL.txt" > .config
           "$GITHUB_WORKSPACE/Scripts/Settings.sh"
@@ -138,6 +143,11 @@ jobs:
           root_bins=(build_dir/target-*/root-*/usr/bin/kaguya)
           ((${#root_bins[@]} > 0))
           cmp "$GITHUB_WORKSPACE/core/kaguya" "${root_bins[0]}"
+          root=${root_bins[0]%/usr/bin/kaguya}
+          test -x "$root/usr/libexec/rpcd/kaguya_status"
+          while IFS= read -r -d '' src; do
+            cmp "$src" "$root/${src#"$GITHUB_WORKSPACE/Kaguya/files/"}"
+          done < <(find "$GITHUB_WORKSPACE/Kaguya/files" -type f -print0)
           mkdir "$GITHUB_WORKSPACE/firmware"
           cp "${images[@]}" "${manifests[@]}" "$GITHUB_WORKSPACE/firmware/"
           cd "$GITHUB_WORKSPACE/firmware"

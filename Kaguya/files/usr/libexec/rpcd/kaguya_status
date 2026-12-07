@@ -1,0 +1,27 @@
+#!/bin/sh
+case "$1" in
+list) echo '{"status":{}}' ;;
+call)
+    [ "$2" = status ] || exit 1
+    . /usr/share/libubox/jshn.sh
+    configured=0
+    [ ! -f /etc/kaguya/config.kaguya ] || configured=1
+    state=unknown
+    if services=$(ubus -t 3 call service list '{"name":"kaguya"}' 2>/dev/null); then
+        state=stopped
+        if printf '%s\n' "$services" | jsonfilter -e '@.kaguya.instances.*.running' 2>/dev/null | grep -qx true; then
+            state=running
+        fi
+    fi
+    url=''
+    if [ -r /etc/kaguya/panel-url ]; then
+        IFS= read -r url < /etc/kaguya/panel-url || :
+    fi
+    json_init
+    json_add_boolean config_exists "$configured"
+    json_add_string service_state "$state"
+    json_add_string panel_url "$url"
+    json_dump
+    ;;
+*) exit 1 ;;
+esac

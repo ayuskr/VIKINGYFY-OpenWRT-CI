@@ -1,0 +1,6 @@
+{
+  "luci-app-kaguya-status": {
+    "description": "Read Kaguya service status",
+    "read": { "ubus": { "kaguya_status": ["status"] } }
+  }
+}

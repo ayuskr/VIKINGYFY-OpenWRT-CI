@@ -1,0 +1,7 @@
+{
+  "admin/services/kaguya": {
+    "title": "Kaguya",
+    "order": 35,
+    "action": { "type": "view", "path": "kaguya/overview" }
+  }
+}
