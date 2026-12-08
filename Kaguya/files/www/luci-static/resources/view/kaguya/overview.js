@@ -27,7 +27,7 @@ return view.extend({
         if (d.ok) panel=E('a',{href:d.url,target:'_blank',rel:'noopener noreferrer','class':'btn cbi-button'},'打开面板');
         var rows=[row('正式配置',s.config_exists === true ? '存在' : s.config_exists === false ? '不存在' : '未知'),row('服务状态',({running:'运行中',stopped:'未运行'})[s.service_state] || '未知'),row('Pancake 面板',panel)];
         if(d.url) rows.push(row('面板地址',E('code',{},d.url)));
-        if(s.config_exists === false) rows.push(row('首次设置',E('code',{},'sh /usr/bin/kaguya-setup')));
+        rows.push(row('配置管理', E('a', {href:L.url('admin','services','kaguya','policy'),'class':'btn cbi-button'}, s.config_exists === false ? '首次设置' : '订阅与分流')));
         return E('div',{},[E('h2',{},'Kaguya'),E('table',{'class':'table'},rows)]);
     },handleSaveApply:null,handleSave:null,handleReset:null
 });
