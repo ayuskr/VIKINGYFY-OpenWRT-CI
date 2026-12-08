@@ -1,27 +1,27 @@
 #!/bin/sh
 case "$1" in
-list) echo '{"status":{}}' ;;
+list) echo '{"status":{},"policy_read":{},"policy_validate":{"revision":"String","model":"String"},"policy_apply":{"revision":"String","model":"String"},"initialize":{}}' ;;
 call)
-    [ "$2" = status ] || exit 1
+    case "$2" in
+    initialize|policy_read|policy_validate|policy_apply)
+        umask 077
+        exec flock -w 5 /var/lock/kaguya-policy.lock lua /usr/libexec/kaguya-policy.lua "$2" ;;
+    status) ;;
+    *) exit 1 ;;
+    esac
     . /usr/share/libubox/jshn.sh
     configured=0
     [ ! -f /etc/kaguya/config.kaguya ] || configured=1
     state=unknown
     if services=$(ubus -t 3 call service list '{"name":"kaguya"}' 2>/dev/null); then
         state=stopped
-        if printf '%s\n' "$services" | jsonfilter -e '@.kaguya.instances.*.running' 2>/dev/null | grep -qx true; then
-            state=running
-        fi
+        if printf '%s\n' "$services" | jsonfilter -e '@.kaguya.instances.*.running' 2>/dev/null | grep -qx true; then state=running; fi
     fi
-    url=''
-    if [ -r /etc/kaguya/panel-url ]; then
-        IFS= read -r url < /etc/kaguya/panel-url || :
-    fi
+    url=''; if [ -r /etc/kaguya/panel-url ]; then IFS= read -r url < /etc/kaguya/panel-url || :; fi
     json_init
     json_add_boolean config_exists "$configured"
     json_add_string service_state "$state"
     json_add_string panel_url "$url"
-    json_dump
-    ;;
+    json_dump ;;
 *) exit 1 ;;
 esac

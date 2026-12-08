@@ -1,7 +1,4 @@
 {
-  "admin/services/kaguya": {
-    "title": "Kaguya",
-    "order": 35,
-    "action": { "type": "view", "path": "kaguya/overview" }
-  }
+  "admin/services/kaguya": { "title": "Kaguya", "order": 35, "action": { "type": "view", "path": "kaguya/overview" } },
+  "admin/services/kaguya/policy": { "title": "订阅与分流", "order": 10, "action": { "type": "view", "path": "kaguya/policy" }, "depends": { "acl": ["luci-app-kaguya-policy"] } }
 }

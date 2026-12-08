@@ -1,0 +1,7 @@
+{
+ "luci-app-kaguya-policy": {
+   "description": "Manage Kaguya subscriptions and routing",
+   "read": {"ubus": {"kaguya_status": ["policy_read"]}},
+   "write": {"ubus": {"kaguya_status": ["policy_apply", "policy_validate", "initialize"]}}
+ }
+}
