@@ -29,10 +29,10 @@ jobs:
           ln -s /mnt/ponwrt wrt
       - name: Configure and validate standard CT target
         working-directory: wrt
-        run: bash "$GITHUB_WORKSPACE/Scripts/ponwrt-ct.sh"
+        run: bash "$GITHUB_WORKSPACE/Scripts/ponwrt-ct.sh" 2>&1 | tee "$GITHUB_WORKSPACE/diag/prepare.log"
       - name: Download sources
         working-directory: wrt
-        run: make download -j"$(nproc)" 2>&1 | tee ../diag/download.log
+        run: make download -j"$(nproc)" 2>&1 | tee "$GITHUB_WORKSPACE/diag/download.log"
       - name: Build firmware
         working-directory: wrt
         run: |
@@ -48,8 +48,9 @@ jobs:
           manifests=("$dir"/*.manifest)
           ((${#images[@]} == 1 && ${#manifests[@]} == 1))
           test -s "${images[0]}"
+          [[ ${images[0]} != *usb-sfp* ]]
           for pkg in honk luci-app-honk luci-theme-vantage luci-app-pon airoha-pond airoha-ponctl kmod-airoha-xpon kmod-mt7915e kmod-mt7916-firmware kmod-usb-storage kmod-nft-offload airoha-en7581-mt7916-npu-firmware; do
-            grep -F "$pkg - " "${manifests[0]}" | grep -F "${pkg} - "
+            grep -E "^${pkg} - " "${manifests[0]}" || { echo "::error::Missing $pkg in manifest"; exit 1; }
           done
           roots=(build_dir/target-*/root-*/lib/firmware/airoha)
           ((${#roots[@]} > 0))
