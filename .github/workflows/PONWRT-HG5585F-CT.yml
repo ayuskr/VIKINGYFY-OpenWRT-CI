@@ -52,6 +52,10 @@ jobs:
           for pkg in honk luci-app-honk luci-theme-vantage luci-app-pon airoha-pond airoha-ponctl kmod-airoha-xpon kmod-mt7915e kmod-mt7916-firmware kmod-usb-storage kmod-nft-offload airoha-en7581-mt7916-npu-firmware; do
             grep -E "^${pkg} - " "${manifests[0]}" || { echo "::error::Missing $pkg in manifest"; exit 1; }
           done
+          if grep -E '^(docker|dockerd|luci-app-dockerman|luci-app-store) - ' "${manifests[0]}"; then
+            echo '::error::A package explicitly omitted from the CT image appeared in the manifest.'
+            exit 1
+          fi
           roots=(build_dir/target-*/root-*/lib/firmware/airoha)
           ((${#roots[@]} > 0))
           for part in rv32 data; do test -s "${roots[0]}/en7581_MT7916_npu_${part}.bin"; done
