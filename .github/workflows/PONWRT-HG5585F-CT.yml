@@ -49,12 +49,18 @@ jobs:
           ((${#images[@]} == 1 && ${#manifests[@]} == 1))
           test -s "${images[0]}"
           [[ ${images[0]} != *usb-sfp* ]]
-          for pkg in honk luci-app-honk luci-theme-vantage luci-app-pon airoha-pond airoha-ponctl kmod-airoha-xpon kmod-mt7915e kmod-mt7916-firmware kmod-usb-storage kmod-nft-offload airoha-en7581-mt7916-npu-firmware; do
+          for pkg in honk luci-app-honk luci-theme-vantage luci-app-pon airoha-pond airoha-ponctl kmod-airoha-xpon kmod-mt7915e kmod-mt7916-firmware kmod-nft-offload airoha-en7581-mt7916-npu-firmware luci-app-airoha-npu; do
             grep -E "^${pkg} - " "${manifests[0]}" || { echo "::error::Missing $pkg in manifest"; exit 1; }
           done
-          if grep -E '^(docker|dockerd|luci-app-dockerman|luci-app-store) - ' "${manifests[0]}"; then
-            echo '::error::A package explicitly omitted from the CT image appeared in the manifest.'
+          if grep -E '^(docker|dockerd|luci-app-dockerman|gecoosac|luci-app-gecoosac|luci-app-diskman|kmod-usb-storage|kmod-usb-storage-uas) - ' "${manifests[0]}"; then
+            echo '::error::An excluded package appeared in the CT image.'
             exit 1
+          fi
+          if grep -E '^luci-app-store - ' "${manifests[0]}"; then
+            echo 'iStore 已编入固件' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'iStore 未编入固件' >> "$GITHUB_STEP_SUMMARY"
+            if grep -Fxq 'CONFIG_PACKAGE_luci-app-store=y' .config; then exit 1; fi
           fi
           roots=(build_dir/target-*/root-*/lib/firmware/airoha)
           ((${#roots[@]} > 0))

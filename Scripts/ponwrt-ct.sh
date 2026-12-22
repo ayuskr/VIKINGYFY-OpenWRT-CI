@@ -10,17 +10,27 @@ fetch() {
   echo "$repo $sha" >> "$GITHUB_WORKSPACE/diag/revisions.txt"
 }
 fetch pbs05/ponwrt 22ef18f93797d21144bf9d47aac69e314372ee30 .
-grep -Fx 'TARGET_DEVICES += fiberhome_hg5585f-ct' target/linux/airoha/image/an7581.mk
+image=target/linux/airoha/image/an7581.mk
+grep -Fx 'TARGET_DEVICES += fiberhome_hg5585f-ct' "$image"
+# Remove inherited disk packages only in the standard CT device definition.
+sed -i '/^define Device\/fiberhome_hg5585f-ct$/,/^endef$/ { /DEVICE_PACKAGES += kmod-phy-maxlinear/a\  DEVICE_PACKAGES += $(addprefix -,$(AIROHA_USB_STORAGE_PACKAGES))
+}' "$image"
+grep -F 'DEVICE_PACKAGES += $(addprefix -,$(AIROHA_USB_STORAGE_PACKAGES))' "$image"
 sed -i -E '/^src-git video /d; /^src-git pon_drivers /s/$/^bea1486fc63c4ad4c381fb179848b64b1a64e04b/; /^src-git pon_userspace /s/$/^c5c145a5dd551d78ae6384627b3257d3809ffdff/' feeds.conf.default
 ./scripts/feeds update -a
+# Register the local iStore feed before resolving package dependencies.
+stage=$(mktemp -d)
+fetch linkease/istore 29bc4bd69ba544a5443ef1b646bd3e9b285145c3 "$stage/store"
+printf '\nsrc-link istore %s/luci\n' "$stage" >> feeds.conf.default
+./scripts/feeds update istore
+./scripts/feeds install -a -p istore
 ./scripts/feeds install -a
 for d in feeds/*; do
   if [ -d "$d/.git" ]; then echo "$d $(git -C "$d" rev-parse HEAD)" >> "$GITHUB_WORKSPACE/diag/revisions.txt"; fi
 done
 find package/feeds -type l -name luci-app-fwknopd -delete
-stage=$(mktemp -d)
 fetch anothaDev/luci-theme-vantage 94995f023d6551c921c34f977f588779fd4d7dde "$stage/vantage"
-fetch VIKINGYFY/packages 3355e7d3dabc65d053669d8b1ecebee1772c052f "$stage/viking"
+fetch luanmuc/luci-app-airoha-npu a4a1f20a01718f9cda99ffbba0095866ff2c7772 "$stage/luci-app-airoha-npu"
 fetch gdy666/luci-app-lucky 6a45642e369c70d8eb4ecb7aba092e2787d42dfb "$stage/lucky"
 add() {
   local pkg=${1##*/}
@@ -30,7 +40,7 @@ add() {
   cp -a "$1" "package/$pkg"
 }
 for pkg in luci-app-vantage luci-theme-vantage; do add "$stage/vantage/$pkg"; done
-for pkg in gecoosac luci-app-gecoosac; do add "$stage/viking/$pkg"; done
+add "$stage/luci-app-airoha-npu"
 for pkg in lucky luci-app-lucky; do add "$stage/lucky/$pkg"; done
 (cd package && bash "$GITHUB_WORKSPACE/Scripts/Honk.sh")
 cp "$GITHUB_WORKSPACE/Config/AN7581-HG5585F-CT.txt" .config
@@ -53,11 +63,15 @@ make defconfig 2>&1 | tee "$GITHUB_WORKSPACE/diag/defconfig.log"
 cp .config "$GITHUB_WORKSPACE/diag/openwrt-config.txt"
 if grep -qi 'recursive dependency detected' "$GITHUB_WORKSPACE/diag/defconfig.log"; then exit 1; fi
 grep -Fx 'CONFIG_TARGET_PROFILE="DEVICE_fiberhome_hg5585f-ct"' .config
+if ! grep -Fxq 'CONFIG_PACKAGE_luci-app-store=y' .config; then
+  echo '::warning::iStore was not selected by defconfig. Continuing without the store.'
+  grep -En -A12 '^(Package: |config PACKAGE_)(luci-app-store|taskd|luci-lib-taskd|luci-lib-xterm)$' tmp/.packageinfo tmp/.config-package.in > "$GITHUB_WORKSPACE/diag/istore-index.txt" || true
+fi
 failed=0
 for sym in KERNEL_DEBUG_INFO_BTF KERNEL_DEBUG_FS KERNEL_CGROUP_BPF; do
   grep -Fx "CONFIG_$sym=y" .config || { echo "::error::Missing $sym"; failed=1; }
 done
-for pkg in kmod-airoha-xpon kmod-airoha-paged-bosa airoha-pond airoha-ponctl luci-app-pon kmod-phy-maxlinear kmod-usb3 kmod-usb-storage kmod-mt7915e kmod-mt7916-firmware airoha-en7581-mt7916-npu-firmware wpad-openssl kmod-nft-offload honk luci-app-honk dnsmasq-full luci-theme-vantage luci-app-vantage luci-app-lucky luci-app-gecoosac; do
+for pkg in kmod-airoha-xpon kmod-airoha-paged-bosa airoha-pond airoha-ponctl luci-app-pon kmod-phy-maxlinear kmod-usb3 kmod-mt7915e kmod-mt7916-firmware airoha-en7581-mt7916-npu-firmware wpad-openssl kmod-nft-offload honk luci-app-honk dnsmasq-full luci-theme-vantage luci-app-vantage luci-app-lucky luci-app-airoha-npu luci-app-microsocks; do
   grep -Fx "CONFIG_PACKAGE_$pkg=y" .config || { echo "::error::Missing package $pkg"; failed=1; }
 done
 exit "$failed"
