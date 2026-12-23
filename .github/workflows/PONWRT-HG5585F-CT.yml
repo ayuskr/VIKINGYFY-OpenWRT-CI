@@ -23,6 +23,7 @@ jobs:
         run: |
           mkdir diag
           bash -n Scripts/ponwrt-ct.sh
+          bash -n Scripts/ct-geosite.sh
           sudo apt-get update
           sudo apt-get install -y build-essential clang flex bison g++ gawk gcc-multilib g++-multilib gettext git libncurses-dev libssl-dev python3-setuptools python3-dev python3-pyelftools rsync swig unzip zlib1g-dev file wget libelf-dev dwarves zstd libfuse-dev libglib2.0-dev libgmp-dev libmpc-dev libmpfr-dev libtool-bin pkgconf llvm cmake ninja-build
           sudo install -d -o "$USER" /mnt/ponwrt
@@ -49,7 +50,7 @@ jobs:
           ((${#images[@]} == 1 && ${#manifests[@]} == 1))
           test -s "${images[0]}"
           [[ ${images[0]} != *usb-sfp* ]]
-          for pkg in honk luci-app-honk luci-theme-vantage luci-app-pon airoha-pond airoha-ponctl kmod-airoha-xpon kmod-mt7915e kmod-mt7916-firmware kmod-nft-offload airoha-en7581-mt7916-npu-firmware luci-app-airoha-npu; do
+          for pkg in honk luci-app-honk luci-theme-vantage luci-app-pon airoha-pond airoha-ponctl kmod-airoha-xpon kmod-mt7915e kmod-mt7916-firmware kmod-nft-offload airoha-en7581-mt7916-npu-firmware luci-app-airoha-npu airoha-pon-debug luci-app-vantage-updater v2ray-geosite; do
             grep -E "^${pkg} - " "${manifests[0]}" || { echo "::error::Missing $pkg in manifest"; exit 1; }
           done
           if grep -E '^(docker|dockerd|luci-app-dockerman|gecoosac|luci-app-gecoosac|luci-app-diskman|kmod-usb-storage|kmod-usb-storage-uas) - ' "${manifests[0]}"; then
@@ -65,6 +66,11 @@ jobs:
           roots=(build_dir/target-*/root-*/lib/firmware/airoha)
           ((${#roots[@]} > 0))
           for part in rv32 data; do test -s "${roots[0]}/en7581_MT7916_npu_${part}.bin"; done
+          root=${roots[0]%/lib/firmware/airoha}
+          test -x "$root/usr/libexec/airoha-pon-debug"
+          test -s "$root/www/luci-static/resources/view/pon/diagnostics.js"
+          printf '%s  %s\n' "$CT_GEOSITE_HASH" "$root/usr/share/v2ray/geosite.dat" | sha256sum -c -
+          test -s "$root/usr/share/v2ray/geoip.dat"
           out="$GITHUB_WORKSPACE/firmware"
           mkdir "$out"
           cp "${images[0]}" "${manifests[0]}" "$GITHUB_WORKSPACE/diag/"*.txt "$out/"

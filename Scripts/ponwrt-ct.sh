@@ -18,7 +18,6 @@ sed -i '/^define Device\/fiberhome_hg5585f-ct$/,/^endef$/ { /DEVICE_PACKAGES += 
 grep -F 'DEVICE_PACKAGES += $(addprefix -,$(AIROHA_USB_STORAGE_PACKAGES))' "$image"
 sed -i -E '/^src-git video /d; /^src-git pon_drivers /s/$/^bea1486fc63c4ad4c381fb179848b64b1a64e04b/; /^src-git pon_userspace /s/$/^c5c145a5dd551d78ae6384627b3257d3809ffdff/' feeds.conf.default
 ./scripts/feeds update -a
-# Register the local iStore feed before resolving package dependencies.
 stage=$(mktemp -d)
 fetch linkease/istore 29bc4bd69ba544a5443ef1b646bd3e9b285145c3 "$stage/store"
 printf '\nsrc-link istore %s/luci\n' "$stage" >> feeds.conf.default
@@ -29,7 +28,7 @@ for d in feeds/*; do
   if [ -d "$d/.git" ]; then echo "$d $(git -C "$d" rev-parse HEAD)" >> "$GITHUB_WORKSPACE/diag/revisions.txt"; fi
 done
 find package/feeds -type l -name luci-app-fwknopd -delete
-fetch anothaDev/luci-theme-vantage 94995f023d6551c921c34f977f588779fd4d7dde "$stage/vantage"
+fetch anothaDev/luci-theme-vantage 37e855c6c9430daed39769e52a0ce8aa0eb045cb "$stage/vantage"
 fetch luanmuc/luci-app-airoha-npu a4a1f20a01718f9cda99ffbba0095866ff2c7772 "$stage/luci-app-airoha-npu"
 fetch gdy666/luci-app-lucky 6a45642e369c70d8eb4ecb7aba092e2787d42dfb "$stage/lucky"
 add() {
@@ -39,12 +38,16 @@ add() {
   test ! -e "package/$pkg"
   cp -a "$1" "package/$pkg"
 }
-for pkg in luci-app-vantage luci-theme-vantage; do add "$stage/vantage/$pkg"; done
+for pkg in luci-app-vantage luci-theme-vantage luci-app-vantage-updater; do add "$stage/vantage/$pkg"; done
 add "$stage/luci-app-airoha-npu"
 for pkg in lucky luci-app-lucky; do add "$stage/lucky/$pkg"; done
 (cd package && bash "$GITHUB_WORKSPACE/Scripts/Honk.sh")
 cp "$GITHUB_WORKSPACE/Config/AN7581-HG5585F-CT.txt" .config
+printf '\nCONFIG_PACKAGE_airoha-pon-debug=y\nCONFIG_PACKAGE_luci-app-vantage-updater=y\nCONFIG_PACKAGE_luci-i18n-vantage-updater-zh-cn=y\n' >> .config
 mkdir -p files/etc/uci-defaults
+install -m 755 "$GITHUB_WORKSPACE/Scripts/ct-wifi-defaults.sh" files/etc/uci-defaults/98-ct-wifi
+sh -n files/etc/uci-defaults/98-ct-wifi
+bash "$GITHUB_WORKSPACE/Scripts/ct-geosite.sh"
 cat > files/etc/uci-defaults/99-ponwrt-ct <<'EOF'
 #!/bin/sh
 [ "$(cat /tmp/sysinfo/board_name)" = 'fiberhome,hg5585f-ct' ] || exit 0
@@ -71,7 +74,7 @@ failed=0
 for sym in KERNEL_DEBUG_INFO_BTF KERNEL_DEBUG_FS KERNEL_CGROUP_BPF; do
   grep -Fx "CONFIG_$sym=y" .config || { echo "::error::Missing $sym"; failed=1; }
 done
-for pkg in kmod-airoha-xpon kmod-airoha-paged-bosa airoha-pond airoha-ponctl luci-app-pon kmod-phy-maxlinear kmod-usb3 kmod-mt7915e kmod-mt7916-firmware airoha-en7581-mt7916-npu-firmware wpad-openssl kmod-nft-offload honk luci-app-honk dnsmasq-full luci-theme-vantage luci-app-vantage luci-app-lucky luci-app-airoha-npu luci-app-microsocks; do
+for pkg in airoha-pon-debug luci-app-vantage-updater v2ray-geosite v2ray-geoip kmod-airoha-xpon kmod-airoha-paged-bosa airoha-pond airoha-ponctl luci-app-pon kmod-phy-maxlinear kmod-usb3 kmod-mt7915e kmod-mt7916-firmware airoha-en7581-mt7916-npu-firmware wpad-openssl kmod-nft-offload honk luci-app-honk dnsmasq-full luci-theme-vantage luci-app-vantage luci-app-lucky luci-app-airoha-npu luci-app-microsocks; do
   grep -Fx "CONFIG_PACKAGE_$pkg=y" .config || { echo "::error::Missing package $pkg"; failed=1; }
 done
 exit "$failed"
