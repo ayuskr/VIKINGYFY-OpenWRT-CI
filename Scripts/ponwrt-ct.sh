@@ -18,6 +18,9 @@ sed -i '/^define Device\/fiberhome_hg5585f-ct$/,/^endef$/ { /DEVICE_PACKAGES += 
 grep -F 'DEVICE_PACKAGES += $(addprefix -,$(AIROHA_USB_STORAGE_PACKAGES))' "$image"
 sed -i -E '/^src-git video /d; /^src-git pon_drivers /s/$/^bea1486fc63c4ad4c381fb179848b64b1a64e04b/; /^src-git pon_userspace /s/$/^c5c145a5dd551d78ae6384627b3257d3809ffdff/' feeds.conf.default
 ./scripts/feeds update -a
+# Repair both PON packages before installing them, then refresh their local index only.
+python3 "$GITHUB_WORKSPACE/Scripts/ct-pon-rust.py" 2>&1 | tee "$GITHUB_WORKSPACE/diag/pon-rust.log"
+./scripts/feeds update -i pon_userspace
 stage=$(mktemp -d)
 fetch linkease/istore 29bc4bd69ba544a5443ef1b646bd3e9b285145c3 "$stage/store"
 printf '\nsrc-link istore %s/luci\n' "$stage" >> feeds.conf.default
@@ -43,6 +46,18 @@ add "$stage/luci-app-airoha-npu"
 for pkg in lucky luci-app-lucky; do add "$stage/lucky/$pkg"; done
 (cd package && bash "$GITHUB_WORKSPACE/Scripts/Honk.sh")
 cp "$GITHUB_WORKSPACE/Config/AN7581-HG5585F-CT.txt" .config
+if [[ -s include/rust-package.mk ]]; then
+  cat >> .config <<'EOF'
+
+CONFIG_DEVEL=y
+CONFIG_RUST_TOOLCHAINOPTS=y
+CONFIG_RUST_TOOLCHAIN_PREBUILT=y
+# CONFIG_KERNEL_RUST is not set
+# CONFIG_BUILD_BINDGEN is not set
+# CONFIG_USE_CBINDGEN is not set
+# CONFIG_USE_CORROSION is not set
+EOF
+fi
 printf '\nCONFIG_PACKAGE_airoha-pon-debug=y\nCONFIG_PACKAGE_luci-app-vantage-updater=y\nCONFIG_PACKAGE_luci-i18n-vantage-updater-zh-cn=y\n' >> .config
 mkdir -p files/etc/uci-defaults
 install -m 755 "$GITHUB_WORKSPACE/Scripts/ct-wifi-defaults.sh" files/etc/uci-defaults/98-ct-wifi
@@ -71,6 +86,11 @@ if ! grep -Fxq 'CONFIG_PACKAGE_luci-app-store=y' .config; then
   grep -En -A12 '^(Package: |config PACKAGE_)(luci-app-store|taskd|luci-lib-taskd|luci-lib-xterm)$' tmp/.packageinfo tmp/.config-package.in > "$GITHUB_WORKSPACE/diag/istore-index.txt" || true
 fi
 failed=0
+if [[ -s include/rust-package.mk ]]; then
+  for sym in USE_RUST_TOOLCHAIN USE_RUST_PREBUILT; do
+    grep -Fx "CONFIG_$sym=y" .config || { echo "::error::Missing $sym"; failed=1; }
+  done
+fi
 for sym in KERNEL_DEBUG_INFO_BTF KERNEL_DEBUG_FS KERNEL_CGROUP_BPF; do
   grep -Fx "CONFIG_$sym=y" .config || { echo "::error::Missing $sym"; failed=1; }
 done
